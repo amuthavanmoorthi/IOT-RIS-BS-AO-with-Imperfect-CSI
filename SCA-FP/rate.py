@@ -25,19 +25,30 @@ def Qinv(e):
 
 
 def margin_factor():
-    """Chance-constrained margin scale t = sqrt(1 - p_out^(1/(N-1))).
+    """PAPER Eq. (13) -- outage-calibrated margin factor t*.
+
+    t* = sqrt(1 - p_out^(1/(N-1))), obtained by setting the right-hand
+    side of Lemma 1 / Eq. (12), Pr{|u^H e| > t eps ||u||} = (1-t^2)^(N-1),
+    equal to p_out and solving for t.
 
     The worst case (t=1) assumes the error vector aligns exactly with the
     beamformed direction -- for a random error on the eps-ball that event
     has probability ~0 at N=32, and designing against it starves users.
     t is calibrated so the margin is exceeded with probability <= p_out."""
 
-    if WORST_CASE:
+    if WORST_CASE: # which force return 1.0 when flipped on.
         return 1.0
-    return np.sqrt(1 - cfg.p_out ** (1.0 / (cfg.N - 1)))
+    return np.sqrt(1 - cfg.p_out ** (1.0 / (cfg.N - 1)))  #Margin factor $t^*$ (Eq. 13)
 
+
+# Margined bound on the CSI error radius ||e|| <= eps_j = kappa_csi * ||h_r_hat||.
 def robust_sig_lb(w, H_rb_hat, h_rj_hat, Psi, eps_j):
-    """Outage-calibrated lower bound on |w^H h_eff| over ||e|| <= eps_j."""
+    """PAPER Eq. (14) -- margined signal lower bound s_j^lb.
+
+    s_j^lb = [ |u^H h_hat_r,j| - t* eps_j ||u|| ]^+  with u^H = w^H H_rb Psi.
+    Follows from the triangle inequality Eq. (11) with the worst-case term
+    eps_j||u|| scaled down by t* from Eq. (13). The max(0, .) is the []^+.
+    """
     G   = H_rb_hat @ Psi                  # (M,N) effective RIS-BS+phase matrix (known)
     row = w.conj() @ G                    # (N,) = w^H G_j
     sig_hat = row @ h_rj_hat              # nominal signal (uses the estimate)
@@ -46,7 +57,13 @@ def robust_sig_lb(w, H_rb_hat, h_rj_hat, Psi, eps_j):
 
 
 def robust_snr(w, H_rb_hat, h_rj_hat, Psi, p, b, eps_j):
-    """Worst-case SNR using the robust signal bound; noise terms kept nominal."""
+    """PAPER Eq. (2)/(4) with the margined signal Eq. (14) substituted.
+
+    gamma_hat_j = (s_j^lb)^2 p_j / ( ||w^H H_rb Psi||^2 sigma_0^2
+                                     + ||w||^2 B b_j N_0 ).
+    Noise terms are the nominal ones from (2)/(4); only the signal
+    amplitude is replaced by its robust lower bound.
+    """
     sig_lb    = robust_sig_lb(w, H_rb_hat, h_rj_hat, Psi, eps_j)
     amp_noise = np.linalg.norm(w.conj() @ H_rb_hat @ Psi)**2 * sigma0_2
     awgn      = np.linalg.norm(w)**2 * cfg.B * b * N0
@@ -54,10 +71,17 @@ def robust_snr(w, H_rb_hat, h_rj_hat, Psi, p, b, eps_j):
 
 
 def dispersion(g):
+    """Channel dispersion V_j = 1 - (1+gamma_j)^-2, defined under PAPER Eq. (5)."""
     return 1 - 1/(1+g)**2
 
 
 def rate(g, b):
+    """PAPER Eq. (5) -- finite-blocklength (FBL) uplink rate.
+
+    R_j = (B/ln2) [ b_j ln(1+gamma_j) - sqrt(b_j V_j / (eta B)) Q^-1(eps) ].
+    The second term is the FBL penalty that URLLC's short packets incur;
+    it vanishes only as the blocklength grows.
+    """
     V = dispersion(g)
     shannon = b * np.log(1 + g)
     penalty = np.sqrt(b * V / (cfg.eta * cfg.B)) * Qinv(cfg.eps)
@@ -65,6 +89,7 @@ def rate(g, b):
 
 
 def T_co(R, D=None):
+    """Uplink transmission latency T_j^co = D / R_j (PAPER Sec. II-A, after Eq. 5)."""
     D = cfg.D if D is None else D
     return D / R
 

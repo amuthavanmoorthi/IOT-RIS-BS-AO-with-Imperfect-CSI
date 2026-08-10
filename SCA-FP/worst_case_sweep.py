@@ -1,3 +1,4 @@
+#flips the flag on, runs ARO across 5 κ values × 1000 seeds, resets the flag
 import json, os
 import numpy as np
 import config as cfg

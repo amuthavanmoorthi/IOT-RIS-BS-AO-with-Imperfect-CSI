@@ -35,7 +35,11 @@ CSI_SEED_OFFSET = 10_000   # separate RNG stream for the estimation-error draw
 
 
 def compute_rates(W, H_rb, h_r, Psi_r, Psi_t, p, b, eps):
-    """Per-user rate R_j (bits/s) evaluated with the given channel + eps."""
+    """PAPER Eq. (5) evaluated on the robust SNR Eq. (2)/(4)+(14).
+
+    Per-user rate R_j (bits/s) with the given channel + eps. eps=0 gives
+    the nominal rate (used to score the design on the TRUE channel).
+    """
     R = np.zeros(cfg.J)
     for j in range(cfg.J):
         Psi = Psi_r if j < cfg.Jr else Psi_t
@@ -45,6 +49,7 @@ def compute_rates(W, H_rb, h_r, Psi_r, Psi_t, p, b, eps):
 
 
 def objective(beta, mu, R, f_un=None, f_ecs=None):
+    """PAPER Eq. (10a) -- total e2e latency sum_j T_j^tot (via Eq. 8)."""
     T_co = cfg.D / R
     return float(np.sum(latency.total_latency(np.asarray(beta, float),
                                               np.asarray(mu, float), T_co,
@@ -62,7 +67,19 @@ def _update_ris(scheme, W, H_hat, h_hat, Psi_r, Psi_t, b, p, eps):
 
 
 def run_ao(scheme="ARO", seed=0, max_iter=15, robust=True, kappa_csi=None, verbose=False):
-    """Run the AO loop under imperfect CSI.
+    """PAPER Algorithm 1 -- Robust SCA-FP alternating optimization.
+
+    Solves problem (10) by cycling the five subproblems until the relative
+    change falls below the tolerance:
+        SP1 (15)-(17)  receive beamforming, loaded MMSE
+        SP2 (18)       greedy caching on robust service times
+        SP3 (19)       convex offloading split
+        SP4 (20)       SCA on the robust rate, joint (b, f)
+        SP5 (21)-(28)  FP with closed-form per-element psi update
+    t* from Eq. (13) is computed once inside rate.margin_factor() and
+    threaded through SP1, SP4 and SP5.
+
+    Run the AO loop under imperfect CSI.
 
     Returns:
       latency_ms       -- final ROBUST (design-time) latency

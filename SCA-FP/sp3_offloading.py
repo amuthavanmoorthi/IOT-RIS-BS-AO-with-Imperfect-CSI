@@ -7,6 +7,13 @@ import numpy as np
 import config as cfg
 
 def solve_offloading(mu, R, p, f_ecs=None, f_un=None):
+    """PAPER Eq. (19) -- SP3, offloading split beta.
+
+    min_beta sum_j T_j^tot(beta_j)  s.t. (10b), (10e), (10d).
+    All constraints are affine in beta, so this is convex; complexity
+    O(J^2 sqrt(3J+1)) with V_n = J and C_n = 3J+1.
+    R is already the ROBUST rate computed upstream in rate.robust_snr().
+    """
     f_un  = np.full(cfg.J, cfg.f_un_max)  if f_un  is None else np.asarray(f_un, float)
     f_ecs = np.full(cfg.J, cfg.F_ecs_max) if f_ecs is None else np.asarray(f_ecs, float)
     f_ek_un  = f_un  - cfg.fhat_un

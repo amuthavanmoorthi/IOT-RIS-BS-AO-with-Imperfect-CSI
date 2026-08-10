@@ -18,8 +18,16 @@ from rate import sigma0_2, N0, margin_factor
 
 
 def mmse_w(H_rb_hat, h_rj_hat, Psi, p, eps_j=0.0):
+    """PAPER Eq. (16)-(17) -- robust MMSE receive beamformer.
+
+    w_j  ~  Z_j^-1 h_hat_j                                          (16)
+    Z_j  =  p_j h_hat_j h_hat_j^H + sigma_0^2 H_rb Psi Psi^H H_rb^H
+            + [ N_0 + p_j (t* eps_j)^2 ] I_M                        (17)
+    The loading term p_j (t* eps_j)^2 is the robustness addition; it
+    vanishes at kappa = 0, recovering the baseline's MMSE receiver.
+    """
     h_j_hat = H_rb_hat @ Psi @ h_rj_hat
-    load = p * (margin_factor() * eps_j) ** 2       # outage-calibrated loading
+    load = p * (margin_factor() * eps_j) ** 2       # outage-calibrated loading # Margined bound on the CSI error radius ||e|| <= eps_j = kappa_csi * ||h_r_hat||. (diagonal loading
     R = (p * np.outer(h_j_hat, h_j_hat.conj())
          + sigma0_2 * (H_rb_hat @ Psi @ Psi.conj().T @ H_rb_hat.conj().T)
          + N0 * np.eye(cfg.M)
@@ -29,7 +37,13 @@ def mmse_w(H_rb_hat, h_rj_hat, Psi, p, eps_j=0.0):
 
 
 def solve_beamforming(H_rb_hat, h_r_hat, Psi_r, Psi_t, p, eps=None):
-    """eps: per-user uncertainty radii (array of J); None -> no robustness margin."""
+    """PAPER Eq. (15) -- SP1, receive beamforming design.
+
+    min_{w_j} sum_j T_j^tot(w_j)  s.t. (10b),(10c),(10f),(10g).
+    Solved in closed form per user by the loaded MMSE receiver (16)-(17).
+
+    eps: per-user uncertainty radii (array of J); None -> no robustness margin.
+    """
     W = np.zeros((cfg.M, cfg.J), dtype=complex)
     eps = np.zeros(cfg.J) if eps is None else eps
     for j in range(cfg.J):

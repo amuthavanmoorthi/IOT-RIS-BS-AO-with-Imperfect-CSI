@@ -30,6 +30,21 @@ MBIT = 1e6   # solve rate in Mbit/s for conditioning (keeps tau ~ O(1))
 
 
 def solve_commcomp(W, H_rb_hat, h_r_hat, Psi_r, Psi_t, mu, beta, p, eps, b_cur=None):
+    """PAPER Eq. (20) -- SP4, joint communication and computation (SCA).
+
+    Objective (20a): sum_j mu_j C/(f_ecs - fhat)
+                     + (1-mu_j)[ beta_j C/(f_un - fhat) + D tau_j
+                                 + (1-beta_j) C/(f_ecs - fhat) ]
+    (20b): R_j^lb(b_j) >= 1/tau_j  and  R_j^lb(b_j) >= R_min
+    (20c): beta_j theta C (f_un - fhat)^2 / 2 + (1-beta_j) p_j D tau_j <= E_max
+    (20d): Eq. (10b) on the margined latency, (10d)-(10e), boxes
+
+    SCA step: with V_j ~ 1, R_j ~ a_j b_j - c sqrt(b_j), where the slope
+    a_j = (B/ln2) ln(1 + gamma_hat_j) is built from the ROBUST SNR
+    (rate.robust_snr, Eq. 2/4 + 14) -- this is the robustness entry point.
+    The concave sqrt(b_j) is majorized by its tangent at b_hat_j, giving
+    the affine lower bound R_j^lb; tau_j >= 1/R_j^lb makes it convex.
+    """
     J = cfg.J
     fhat_g = cfg.fhat_un / GHZ
     if b_cur is None:

@@ -6,6 +6,14 @@ import numpy as np
 import config as cfg
 
 def solve_caching(beta, R, f_ecs=None, f_un=None):
+    """PAPER Eq. (18) -- SP2, caching policy mu.
+
+    min_mu sum_j T_j^tot(mu_j)  s.t. (10b), (10e), (10f).
+    mu_j is integer, so the subproblem is non-convex; solved greedily on
+    the uncached service time t_j^s = T_j^un + T_j^co + T_j^ecs (the
+    bracketed term of Eq. 8), sorted descending, until S^ecs is hit.
+    R is already the ROBUST rate, so t_j^s is computed on margined rates.
+    """
     f_un  = np.full(cfg.J, cfg.f_un_max)  if f_un  is None else np.asarray(f_un, float)
     f_ecs = np.full(cfg.J, cfg.F_ecs_max) if f_ecs is None else np.asarray(f_ecs, float)
     f_ek_un  = f_un  - cfg.fhat_un

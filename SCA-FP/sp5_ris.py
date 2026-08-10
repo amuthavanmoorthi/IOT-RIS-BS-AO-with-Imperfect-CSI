@@ -28,11 +28,17 @@ def _coeffs(users, W, H_rb_hat, h_r_hat, b, p):
 
 
 def _robust_sig(a, psi_cur, row, p_j, eps_j):
+    """PAPER Eq. (14) applied to the FP signal term s_j.
+
+    The margined signal s_j replaces w_j^H h_j inside the FP auxiliaries
+    (24). Magnitude is eroded by t* sqrt(p_j) ||row .* psi|| eps_j along
+    its OWN phase -- the adversarial direction for a bounded h_r error.
+    """
     """sig = a^T psi_cur, magnitude eroded by the outage-calibrated CSI-error
     margin along its own phase (the adversarial direction, scaled by the
     probability that a random error actually points there)."""
     sig_hat = a @ psi_cur
-    margin  = margin_factor() * np.sqrt(p_j) * np.linalg.norm(row * psi_cur) * eps_j
+    margin  = margin_factor() * np.sqrt(p_j) * np.linalg.norm(row * psi_cur) * eps_j ## Margined bound on the CSI error radius ||e|| <= eps_j = kappa_csi * ||h_r_hat||. FP signal erosion
     mag = np.abs(sig_hat)
     if mag <= margin or mag < 1e-30:
         return 0.0
@@ -40,6 +46,13 @@ def _robust_sig(a, psi_cur, row, p_j, eps_j):
 
 
 def _side_terms(psi_cur, A, D, AW, ROW, p_users, eps_users):
+    """PAPER Eq. (24)-(26) -- FP auxiliaries and per-side coefficients.
+
+    gamma_j^opt = s_j^2 / d_j,  rho_j^opt = sqrt(1+gamma_j) s_j / d_j   (24)
+    kappa_r/t   = sum_j sqrt(1+gamma_j) rho_j* a_j                  (25)/(26)
+    q_r/t       = sum_j |rho_j|^2 D_j                               (25)/(26)
+    Returned as (kappa, q, w) for one side (reflection or transmission).
+    """
     """FP auxiliaries (25)-(26) at the current point -> kappa, q, w for this side."""
     kappa = np.zeros(cfg.N, dtype=complex)
     q     = np.zeros(cfg.N)
@@ -57,6 +70,22 @@ def _side_terms(psi_cur, A, D, AW, ROW, p_users, eps_users):
 
 
 def solve_ris(W, H_rb_hat, h_r_hat, Psi_r, Psi_t, b, p, eps):
+    """PAPER Eq. (21)-(28) - SP5, active STAR-RIS beamforming via FP.
+
+    (21) max_{psi_r,psi_t} R_j  s.t. (10g),(10h),(10i) -- sum-of-ratios,
+         non-convex.
+    (22) Lagrangian dual transform -> R_tilde with auxiliary gamma.
+    (23) Quadratic transform -> concave surrogate f(gamma,psi,rho).
+    (24)-(26) optimal auxiliaries and per-side terms (see _side_terms).
+    (27) QCQP: max 2Re{kappa^H psi} - psi^H q psi
+              s.t. psi_r^H Dbar psi_r + psi_t^H Dbar psi_t <= P_R_max.
+    (28) Because every matrix is diagonal, it separates per element:
+              psi_n(lambda) = nu_n* / (q_n + lambda dbar_n),
+         with lambda found by bisection on the power budget (27b);
+         lambda = 0 if the unconstrained optimum is already feasible.
+         O(NJ) per update and cannot fail numerically, unlike the generic
+         conic solve, which broke down for N >= 64 on this problem.
+    """
     sides = []
     for users, Psi in ((range(cfg.Jr), Psi_r), (range(cfg.Jr, cfg.J), Psi_t)):
         psi_cur = np.diag(Psi).copy()

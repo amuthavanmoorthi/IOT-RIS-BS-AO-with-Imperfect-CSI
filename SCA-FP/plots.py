@@ -301,7 +301,7 @@ def render_figB(source="json"):
     plt.close(); print("rendered figB_vs_kappa.png")
 
 
-def render_figC(source="json"):
+def render_figC(source="json"): #merges that JSON and draws the third curve
     d = load_figC(source)
     keys = ["ARO-robust", "ARO-naive"] + (["ARO-worstcase"] if "ARO-worstcase" in d else [])
     plt.figure(figsize=(4.6, 3.6))

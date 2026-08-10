@@ -1,4 +1,6 @@
 # Config for SCA + FP under Imperfect CSI.
+# ==> PAPER Table I (Simulation Parameters). Every value below appears
+#     there; symbols in comments use the paper's notation.
 # Same system parameters as the perfect-CSI baseline (../config.py), plus
 # the channel-error model and the extra tolerance the robust
 # reformulation needs.

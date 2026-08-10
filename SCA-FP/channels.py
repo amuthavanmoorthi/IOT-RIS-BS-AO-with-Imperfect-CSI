@@ -69,11 +69,15 @@ def _add_error(h_true, kappa, rng):
 
 
 def estimate_channels(H_rb, h_r, kappa_csi=None, seed=1000): #corrupts h_r by the config's kappa_csi. The solvers only see the estimated channel, not the true channel.
-    """ESTIMATED channel -- what the solvers actually use. kappa_csi=0 -> exact (baseline).
+   
+    """PAPER Eq. (9) -- imperfect CSI model  h_r,j = h_hat_r,j + e_j.
+
+    ESTIMATED channel -- what the solvers actually use. kappa_csi=0 -> exact (baseline).
 
     H_rb is returned uncorrupted: the RIS-BS link is quasi-static and known
     (see module docstring); only the per-user links h_r carry the error the
     robustness margin guards."""
+
     kappa = cfg.kappa_csi if kappa_csi is None else kappa_csi
     rng = np.random.default_rng(seed)
     H_rb_hat = H_rb.copy()
@@ -83,8 +87,12 @@ def estimate_channels(H_rb, h_r, kappa_csi=None, seed=1000): #corrupts h_r by th
     return H_rb_hat, h_r_hat
 
 
-def uncertainty_radius(h_hat, kappa_csi=None): #gives the ball radius each robust subproblem guards against. 
-    """eps_h = kappa_csi * ||h_hat|| -- the ball radius the robust solvers guard against."""
+def uncertainty_radius(h_hat, kappa_csi=None): #gives the ball radius each robust subproblem guards against.
+    """PAPER Eq. (9), error-bound half: eps_j = kappa * ||h_hat_r,j||.
+
+    The ball radius the robust solvers guard against; feeds t* eps_j ||u||
+    in Eq. (14) and the diagonal loading p_j (t* eps_j)^2 in Eq. (17).
+    """
     kappa = cfg.kappa_csi if kappa_csi is None else kappa_csi
     return kappa * np.linalg.norm(h_hat)
 
